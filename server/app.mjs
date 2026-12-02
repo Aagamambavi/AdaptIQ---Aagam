@@ -126,10 +126,12 @@ export function createApp({ db, storage, generate, env = process.env, verifyGoog
     await db.query("UPDATE interviews SET status='saving',expires_at=now()+interval '24 hours' WHERE id=$1 AND status IN ('practice','saving')", [interview.id]);
     res.json({ ok: true });
   });
-  const videoUpload = multer({ storage: multer.diskStorage({
-    destination: async (_req, _file, cb) => { try { await mkdir(recordings, { recursive: true, mode: 0o700 }); cb(null, recordings); } catch (e) { cb(e); } },
-    filename: (_req, _file, cb) => cb(null, randomUUID())
-  }), limits: { fileSize: 100 * 1024 * 1024, files: 1, fields: 2, fieldSize: 10000 } }).single('recording');
+  const videoUpload = multer({
+    storage: multer.diskStorage({
+      destination: async (_req, _file, cb) => { try { await mkdir(recordings, { recursive: true, mode: 0o700 }); cb(null, recordings); } catch (e) { cb(e); } },
+      filename: (_req, _file, cb) => cb(null, randomUUID())
+    }), limits: { fileSize: 100 * 1024 * 1024, files: 1, fields: 2, fieldSize: 10000 }
+  }).single('recording');
   app.post('/api/interviews/:id/answers/:index', async (req, _res, next) => {
     const interview = await interviewFor(req);
     const index = Number(req.params.index);
@@ -142,7 +144,7 @@ export function createApp({ db, storage, generate, env = process.env, verifyGoog
       if (!Number.isFinite(duration) || duration <= 0 || duration > 305) throw fail(400, 'Invalid recording duration.');
       let metrics;
       try { metrics = JSON.parse(req.body.metrics || '{}'); } catch { throw fail(400, 'Invalid metrics.'); }
-      if (!metrics || Array.isArray(metrics) || typeof metrics !== 'object' || Object.entries(metrics).some(([k,v]) => !['gds','osr','hpd','pvs','ves','wpm'].includes(k) || typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 1000)) throw fail(400, 'Invalid metrics.');
+      if (!metrics || Array.isArray(metrics) || typeof metrics !== 'object' || Object.entries(metrics).some(([k, v]) => !['gds', 'osr', 'hpd', 'pvs', 'ves', 'wpm'].includes(k) || typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 1000)) throw fail(400, 'Invalid metrics.');
       // The status condition also protects against a discard while an upload is in flight.
       const result = await db.query("INSERT INTO answers(interview_id,question_index,file_name,mime_type,duration_seconds,metrics) SELECT id,$2,$3,$4,$5,$7 FROM interviews WHERE id=$1 AND user_id=$6 AND status='saving' AND expires_at>now() ON CONFLICT(interview_id,question_index) DO NOTHING RETURNING *",
         [req.params.id, Number(req.params.index), req.file.filename, req.file.mimetype, duration, req.user.id, JSON.stringify(metrics)]);
@@ -177,8 +179,7 @@ export function createApp({ db, storage, generate, env = process.env, verifyGoog
   for (const name of ['index.html', 'career.html', 'career.css', 'career.js', 'auth.js', 'metrics-math.js', 'career-sensors.js', 'live.js', 'pcm-worklet.js']) {
     app.get('/' + name, (_req, res) => res.sendFile(path.join(root, name)));
   }
-  app.get('/', (_req, res) => res.sendFile(path.join(root, 'index.html')));
-  app.get('/app.html', (_req, res) => res.redirect('/career.html'));
+  app.get(['/', '/app.html'], (_req, res) => res.redirect('/career.html'));
   app.use((_req, res) => res.status(404).json({ error: 'Not found.' }));
   app.use((err, _req, res, _next) => {
     if (res.headersSent) return res.end();
