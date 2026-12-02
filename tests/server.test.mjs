@@ -17,9 +17,11 @@ const call = (agent, method, url) => agent[method](url).set('Origin', origin);
 before(async () => {
   db = new PGlite(); dir = await mkdtemp(path.join(tmpdir(), 'adaptiq-test-'));
   await db.exec(await readFile(new URL('../server/schema.sql', import.meta.url), 'utf8'));
-  ({ app, cleanup } = createApp({ db, storage, env: { GOOGLE_CLIENT_ID: 'test', APP_ORIGIN: origin, RECORDINGS_DIR: dir },
+  ({ app, cleanup } = createApp({
+    db, storage, env: { GOOGLE_CLIENT_ID: 'test', APP_ORIGIN: origin, RECORDINGS_DIR: dir },
     verifyGoogle: async credential => { if (credential === 'invalid') throw Error(); return { sub: credential, name: credential, email: `${credential}@example.com`, email_verified: true }; },
-    generate: async (_job, count) => Array.from({ length: count }, (_, i) => `Question ${i + 1}?`) }));
+    generate: async (_job, count) => Array.from({ length: count }, (_, i) => `Question ${i + 1}?`)
+  }));
   owner = request.agent(app); other = request.agent(app);
   await call(owner, 'post', '/api/auth/google').send({ credential: 'alice' }).expect(200);
   await call(other, 'post', '/api/auth/google').send({ credential: 'bob' }).expect(200);
@@ -32,9 +34,12 @@ test('anonymous and cross-origin mutations are rejected', async () => {
   await call(owner, 'post', '/api/auth/google').send({ credential: 'invalid' }).expect(401);
 });
 test('private files are not static assets', async () => {
-  for (const file of ['/.env','/server/schema.sql','/.git/config','/data/recordings/x','/config.js']) await owner.get(file).expect(404);
-  await owner.get('/career.html').expect(200);
-  await owner.get('/app.html').expect(302).expect('Location', '/career.html');
+  for (const file of ['/.env', '/server/schema.sql', '/.git/config', '/data/recordings/x', '/config.js']) await owner.get(file).expect(404);
+});
+test('AWS entry routes redirect to the career dashboard', async () => {
+  await request(app).get('/').expect(302).expect('Location', '/career.html');
+  await request(app).get('/app.html').expect(302).expect('Location', '/career.html');
+  await request(app).get('/career.html').expect(200);
 });
 test('create a job and isolate it by owner', async () => {
   const result = await call(owner, 'post', '/api/jobs').send({ company: 'Example', role: 'Engineer', description: 'Build systems', resumeText: 'Built a database' }).expect(201); job = result.body;
@@ -77,7 +82,7 @@ test('upload retries are idempotent and finalization requires all answers', asyn
 });
 test('saved media supports range requests and remains private', async () => {
   await other.get(`/api/interviews/${interview.id}/answers/0`).expect(404);
-  await owner.get(`/api/interviews/${interview.id}/answers/0`).set('Range','bytes=0-4').expect(206);
+  await owner.get(`/api/interviews/${interview.id}/answers/0`).set('Range', 'bytes=0-4').expect(206);
   const result = await owner.get('/api/interviews/' + interview.id).expect(200);
   assert.deepEqual(result.body.answers[0].metrics, { pvs: 12 });
 });
