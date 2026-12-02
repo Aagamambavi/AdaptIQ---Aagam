@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {ReviewFlow} from '../design/review-flow.mjs';
 import {buildPracticeQuestions} from '../design/questions.mjs';
 import {feedbackCatalog,catalogHighlight,withPracticeFeedback} from '../design/feedback-catalog.mjs';
-const code=(await readFile(new URL('../design/studio.js',import.meta.url),'utf8')).replace(/^import .*;\n/gm,'');
+const code=(await readFile(new URL('../design/studio.js',import.meta.url),'utf8')).replace(/^import .*;\r?\n/gm,'');
 const html=await readFile(new URL('../design/index.html',import.meta.url),'utf8');
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 function studio({fail=false,duration=10,noEvidence=false}={}){
